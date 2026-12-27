@@ -82,6 +82,17 @@ function validOrigin(value: string): boolean {
   }
 }
 
+// JSON Schema 2020-12 §6.3 counts Unicode code points. Stop at the first
+// excess character without allocating an array for large client-data fields.
+function boundedLength(value: string, maximum?: number): number {
+  let length = 0;
+  for (const _ of value) {
+    length++;
+    if (maximum !== undefined && length > maximum) break;
+  }
+  return length;
+}
+
 // This checks the small JSON Schema vocabulary used by our bundled schema.
 // Every object in that schema has additionalProperties=false.
 function validateSchema(
@@ -100,10 +111,13 @@ function validateSchema(
   if (rule.enum && !rule.enum.includes(value))
     errors.push(`${path} has an invalid value`);
   if (typeof value === "string") {
-    if (rule.minLength !== undefined && value.length < rule.minLength)
-      errors.push(`${path} is too short`);
-    if (rule.maxLength !== undefined && value.length > rule.maxLength)
-      errors.push(`${path} is too long`);
+    if (rule.minLength !== undefined || rule.maxLength !== undefined) {
+      const length = boundedLength(value, rule.maxLength);
+      if (rule.minLength !== undefined && length < rule.minLength)
+        errors.push(`${path} is too short`);
+      if (rule.maxLength !== undefined && length > rule.maxLength)
+        errors.push(`${path} is too long`);
+    }
     if (rule.pattern && !new RegExp(rule.pattern).test(value))
       errors.push(`${path} has an invalid format`);
     if (rule.format === "date-time") {
