@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import schema from "../../docs/interop/report.schema.json" with { type: "json" };
 import {
   normalizeLegacyReport,
@@ -373,9 +374,9 @@ test("legacy adaptation applies the same nested allowlist before normalization",
 });
 
 test("the report checker validates preserved evidence and rejects a leaking exported file", () => {
-  const checker = new URL("../../scripts/check-interop-reports.mjs", import.meta.url);
+  const checker = fileURLToPath(new URL("../../scripts/check-interop-reports.mjs", import.meta.url));
   const result = execFileSync(
-    process.execPath, ["--experimental-strip-types", checker.pathname],
+    process.execPath, ["--experimental-strip-types", checker],
     { encoding: "utf8" },
   );
   assert.match(result, /PASS safari-macos-2026-11-12.redacted.json/);
@@ -387,14 +388,14 @@ test("the report checker validates preserved evidence and rejects a leaking expo
     punctuation.device.provider = 'Test "provider" { [ ] }';
     writeFileSync(validPath, JSON.stringify(punctuation));
     const valid = execFileSync(
-      process.execPath, ["--experimental-strip-types", checker.pathname, validPath],
+      process.execPath, ["--experimental-strip-types", checker, validPath],
       { encoding: "utf8" },
     );
     assert.match(valid, /PASS valid.redacted.json \(schema v1\)/);
     const path = join(temporary, "leaking.redacted.json");
     writeFileSync(path, JSON.stringify({ ...validReport(), privateKey: "private" }));
     const invalid = spawnSync(
-      process.execPath, ["--experimental-strip-types", checker.pathname, path],
+      process.execPath, ["--experimental-strip-types", checker, path],
       { encoding: "utf8" },
     );
     assert.equal(invalid.status, 1);
@@ -402,7 +403,7 @@ test("the report checker validates preserved evidence and rejects a leaking expo
     assert.equal(invalid.stdout.includes("PASS"), false);
     writeFileSync(path, '{"signature":"secret-signature"');
     const malformed = spawnSync(
-      process.execPath, ["--experimental-strip-types", checker.pathname, path],
+      process.execPath, ["--experimental-strip-types", checker, path],
       { encoding: "utf8" },
     );
     assert.equal(malformed.status, 1);
@@ -413,7 +414,7 @@ test("the report checker validates preserved evidence and rejects a leaking expo
     invalidUtf8[invalidUtf8.indexOf("Synthetic test device")] = 0xff;
     writeFileSync(path, invalidUtf8);
     const encoding = spawnSync(
-      process.execPath, ["--experimental-strip-types", checker.pathname, path],
+      process.execPath, ["--experimental-strip-types", checker, path],
       { encoding: "utf8" },
     );
     assert.equal(encoding.status, 1);
@@ -428,7 +429,7 @@ test("the report checker validates preserved evidence and rejects a leaking expo
     for (const duplicate of duplicates) {
       writeFileSync(path, duplicate);
       const result = spawnSync(
-        process.execPath, ["--experimental-strip-types", checker.pathname, path],
+        process.execPath, ["--experimental-strip-types", checker, path],
         { encoding: "utf8" },
       );
       assert.equal(result.status, 1);
@@ -444,7 +445,7 @@ test("the report checker validates preserved evidence and rejects a leaking expo
     invalidSidecar[invalidSidecar.indexOf("ORIGINAL_PROVIDER_LABEL")] = 0xff;
     writeFileSync(sidecarPath, invalidSidecar);
     const sidecarEncoding = spawnSync(
-      process.execPath, ["--experimental-strip-types", checker.pathname, historicalPath],
+      process.execPath, ["--experimental-strip-types", checker, historicalPath],
       { encoding: "utf8" },
     );
     assert.equal(sidecarEncoding.status, 1);
@@ -452,7 +453,7 @@ test("the report checker validates preserved evidence and rejects a leaking expo
 
     writeFileSync(sidecarPath, Buffer.alloc(2_097_153, 32));
     const sidecarSize = spawnSync(
-      process.execPath, ["--experimental-strip-types", checker.pathname, historicalPath],
+      process.execPath, ["--experimental-strip-types", checker, historicalPath],
       { encoding: "utf8" },
     );
     assert.equal(sidecarSize.status, 1);
