@@ -141,6 +141,20 @@ test("report exports require complete environment metadata and an explicit provi
   assert.throws(() => safeReportExport(withoutPolicy, device), /configuration is required/);
 });
 
+test("report metadata length counts Unicode code points, not UTF-16 units or graphemes", () => {
+  const prefix = "a".repeat(255);
+  const label = prefix + "\u{1F4F1}";
+  const exported = safeReportExport(entry(), { ...device, device: label });
+  assert.equal(exported.device.device, label);
+
+  for (const tooLong of [label + "b", prefix + "e\u0301", "a".repeat(257)]) {
+    assert.throws(
+      () => safeReportExport(entry(), { ...device, device: tooLong }),
+      /report\.device\.device is too long/,
+    );
+  }
+});
+
 test("report timestamps reject invalid calendar dates and missing UTC precision", () => {
   for (const capturedAt of [
     "", "2026-02-30T00:00:00.000Z", "2026-11-12",
